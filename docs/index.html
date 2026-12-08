@@ -216,9 +216,9 @@ claude -p "summarize inbox.json …"   <i># a block may itself call claude — a
       <div class="panel-head">launchd — <code class="code">dev.gigantic.routines.due</code></div>
       <div class="panel-body">
         <ul role="list">
-          <li><code class="code">routine setup</code> writes and loads it, <code class="code">--remove</code> boots it out; the upgrade agent is hotswap's alone</li>
+          <li><code class="code">routine setup</code> writes and loads it, first booting out the retired <code class="code">com.routines.due</code>; <code class="code">--remove</code> boots it out; the upgrade agent is hotswap's alone</li>
           <li><code class="code">StartInterval</code> 60 + <code class="code">RunAtLoad</code>, running <code class="code">~/.local/bin/routine run --due</code> — the link through hotswap's <code class="code">current</code>, so a swap needs no rewrite — with <code class="code">PATH</code> and the <code class="code">ROUTINE_HOME</code>/<code class="code">ROUTINE_DIR</code>/<code class="code">ROUTINE_STATE</code> anchors stamped; the runner enters the routines home itself</li>
-          <li>after a sleep the first <code class="code">StartInterval</code> fire (those due while asleep are missed, launchd.plist(5)) runs <code class="code">--due</code>, and derived due-ness catches up whatever fell due</li>
+          <li><code class="code">RunAtLoad</code> fires once at load — bootstrap and login; after a sleep the first <code class="code">StartInterval</code> fire (those due while asleep are missed, launchd.plist(5)) runs <code class="code">--due</code>, and derived due-ness catches up whatever fell due</li>
           <li>a dark wake dispatches nothing: <code class="code">pmset -g systemstate</code> without the <code class="code">Graphics</code> capability ⇒ <code class="code">defer dark-wake</code> in <code class="code">tick.log</code>, and the routines stay due for the next real wake; a probe that fails or cannot parse opens the gate</li>
         </ul>
       </div>
