@@ -781,7 +781,8 @@ two                  —                n/a    \n9    —                     3 
 
     /// A fresh dir under the target's tmp, with the claude stub every run calls: `MODE` hangs the
     /// auth probe (`hang`), logs out (`out`), outlives the deadline past its TERM-ignoring probe
-    /// into a TERM-honouring agent (`gap`), repairs (`fix`) or fails the agent (`fails`).
+    /// into a TERM-honouring agent (`gap`), repairs (`fix`) or fails the agent (`fails`). The agent
+    /// prints its `SANDMAN_CUE`; a probe handed one reads as logged out.
     fn sandbox(name: &str) -> PathBuf {
         let tmp = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
         drop(
@@ -799,6 +800,7 @@ two                  —                n/a    \n9    —                     3 
         )]
         let stub = r#"#!/bin/sh
 if [ "$1" = auth ]; then
+  [ -z "$SANDMAN_CUE" ] || exit 1
   case "${MODE:-}" in
     hang) exec sleep 30 ;;
     gap) trap '' TERM; until ls "$TMPDIR"/*/timedout >/dev/null 2>&1; do sleep 0.1; done ;;
@@ -807,6 +809,7 @@ if [ "$1" = auth ]; then
   exit 0
 fi
 cat > /dev/null
+printf 'cue<%s>\n' "$SANDMAN_CUE"
 case "${MODE:-}" in gap) exec sleep 30 ;; fix) : > "$ROUTINE_STATE_DIR/fixed" ;; fails) exit 1 ;; esac
 "#;
         fs::write(tmp.join("claude"), stub).unwrap();
@@ -834,7 +837,7 @@ case "${MODE:-}" in gap) exec sleep 30 ;; fix) : > "$ROUTINE_STATE_DIR/fixed" ;;
     /// home's own.
     fn routine_cmd(home: &Path, args: &[&str], env: &[(&str, String)]) -> Command {
         let mut command = Command::new(EXE);
-        for var in "ROUTINE_DIR ROUTINE_STATE MODE".split(' ') {
+        for var in "MODE ROUTINE_DIR ROUTINE_STATE SANDMAN_CUE".split(' ') {
             _ = command.env_remove(var);
         }
         _ = command
@@ -939,7 +942,7 @@ case "${MODE:-}" in gap) exec sleep 30 ;; fix) : > "$ROUTINE_STATE_DIR/fixed" ;;
             (
                 "unrepaired",
                 "",
-                Some("exit 7"),
+                Some("echo boom; exit 7"),
                 vec![("MODE", "fails".into())],
             ),
             (
@@ -1029,11 +1032,15 @@ case "${MODE:-}" in gap) exec sleep 30 ;; fix) : > "$ROUTINE_STATE_DIR/fixed" ;;
         };
         let exit = |n: i32| rule(&format!("block 1 · exit {n} · Ns"));
         let caught = |n: i32| rule(&format!("block 1 · caught exit {n} · Ns"));
-        let catch = |agent: i32, n: i32| {
+        // `printed` by the block both times it runs, and the agent's cue between: the failure,
+        // then that output
+        let catch = |name: &str, printed: &str, agent: i32, n: i32| {
+            let cue = format!("routine '{name}': block 1 exited 7\n{printed}");
             format!(
-                "{}{}catch: claude exit={agent} elapsed=Ns\n{}{}",
+                "{printed}{}{}cue<{}>\ncatch: claude exit={agent} elapsed=Ns\n{}{printed}{}",
                 exit(7),
                 rule("block 1 · catch"),
+                cue.trim_end(),
                 rule("block 1 · retry"),
                 caught(n)
             )
@@ -1132,14 +1139,14 @@ case "${MODE:-}" in gap) exec sleep 30 ;; fix) : > "$ROUTINE_STATE_DIR/fixed" ;;
             (
                 "repair",
                 0,
-                ran("repair", &catch(0, 0), 0),
+                ran("repair", &catch("repair", "", 0, 0), 0),
                 rec(0, false),
                 "fixed last-run.json logs runs.jsonl",
             ),
             (
                 "unrepaired",
                 7,
-                ran("unrepaired", &catch(1, 7), 7),
+                ran("unrepaired", &catch("unrepaired", "boom\n", 1, 7), 7),
                 rec(7, true),
                 deg,
             ),
