@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="page.css" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23476349'/%3E%3Cg transform='translate(2.4 2.4) scale(0.0437)' fill='white'%3E%3Cpath d='M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z'/%3E%3C/g%3E%3C/svg%3E" />
 </head>
-<body data-page="design">
+<body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
 <!-- Phosphor Icons (regular), MIT (c) 2023 Phosphor Icons — via jgeschwendt/ui icons/ -->
 <symbol id="ph-arrow-clockwise" viewBox="0 0 256 256" fill="currentColor"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"/></symbol>
@@ -41,12 +41,12 @@
 
 <header class="stack">
   <p class="eyebrow">executable markdown on rails</p>
-  <p class="lead docs-lead">A routine is a single markdown document — frontmatter for schedule,
+  <p class="lead docs-lead">A routine is one markdown document — frontmatter for schedule,
     prose for judgment, fenced <code class="code">sh</code> blocks for mechanics.
     <code class="code">routine</code> runs the blocks deterministically; when one
-    fails, the document itself becomes the prompt: claude receives the error in full
-    context, repairs state, and the runner retries the block once. Every scheduler —
-    launchd locally, a CI cron, a human at a shell — is a dumb tick that ends at the
+    fails, the document becomes the prompt: claude gets the error in full
+    context and repairs state, and the runner retries the block once. Every scheduler —
+    launchd locally, a CI cron, a human at a shell — is a dumb tick ending at the
     same <code class="code">routine run</code>.</p>
   <figure class="snippet-figure">
 <pre class="snippet"><b>try</b>   { blocks, in order }          <i># zero-LLM happy path — cheap, fast, CI-safe</i>
@@ -59,7 +59,6 @@
     <a class="pill" href="#try-catch">try / catch</a>
     <a class="pill" href="#due-ness">due-ness</a>
     <a class="pill" href="#ticks">dumb ticks</a>
-    <a class="pill" href="#figure">the figure</a>
     <a class="pill" href="#verbs">verbs</a>
     <a class="pill" href="#contracts">exit codes · contracts</a>
     <a class="pill" href="#gate-spans">gate spans</a>
@@ -68,15 +67,15 @@
   </nav>
 </header>
 
-<section class="docs-section" id="layout" data-component="layout">
+<section class="docs-section" id="layout">
   <header>
     <h2 class="h2">Layout — a routines home, and the tool</h2>
-    <p class="docs-note">The documents live in a <b>routines home</b> —
-      <code class="code">$ROUTINE_HOME</code>, default <code class="code">~/.routines</code> —
-      and this repo is only the tool: personal routines never enter it.</p>
+    <p class="docs-note">Documents live in a <b>routines home</b> —
+      <code class="code">$ROUTINE_HOME</code>, default <code class="code">~/.routines</code>;
+      this repo is only the tool, and personal routines never enter it.</p>
   </header>
   <figure class="snippet-figure">
-<pre class="snippet"><b>~/.routines/&lt;name&gt;.md</b>            <i># the routine: frontmatter + prose + ```sh blocks</i>
+<pre class="snippet"><b>~/.routines/&lt;name&gt;.md</b>            <i># the routine</i>
 <b>~/.routines/.state/&lt;name&gt;/</b>       <i># lock/, lock.reap/ while reaping, last-run.json, runs.jsonl, logs/ (15 days), lock-blocked.log, degraded, ack, paused, resumed</i>
 <b>~/.routines/.state/tick.log</b>      <i># the sweep's journal — one line per tick</i>
 <b>~/.routines/.state/due.log</b>       <i># the tick's stdout, copied to due.log.1 and truncated past 5 MB</i>
@@ -86,25 +85,25 @@
 <b>.github/workflows/release.yaml</b>   <i># a packslip release per merge to main</i>
 <b>.github/workflows/routines.yaml</b>  <i># the CI tick `routine sync-ci` writes</i>
 <b>docs/</b>                            <i># this page, its figure drawn in it</i></pre>
-    <figcaption>Install: <code class="code">routine setup</code> — <a href="https://gigantic.dev/hotswap/">hotswap</a> installs the latest release through packslip, pinned to its signer, links <code class="code">~/.local/bin/routine</code> through its <code class="code">current</code> and loads its upgrade agent (<code class="code">routine upgrade</code> every 900 s); setup then loads the tick. Each merge to main releases <code class="code">YYYY.M.N</code> for aarch64-apple-darwin and x86_64-unknown-linux-gnu, signed by packslip; <code class="code">routine --version</code> names it.</figcaption>
+    <figcaption>Install: <a href="#verbs"><code class="code">routine setup</code></a>. Each merge to main releases <code class="code">YYYY.M.N</code> for aarch64-apple-darwin and x86_64-unknown-linux-gnu, signed by packslip; <code class="code">routine --version</code> names it.</figcaption>
   </figure>
   <ul class="stack" role="list">
-    <li data-anchor="home"><strong><code class="code">ROUTINE_HOME</code> is the only anchor</strong> — <code class="code">ROUTINE_DIR</code> (documents) and <code class="code">ROUTINE_STATE</code> (run state) derive from it and are overridable individually; <code class="code">setup</code> pins all three into the launchd agent, so re-run it after moving any.</li>
-    <li data-anchor="seams"><strong>Test seams</strong> — <code class="code">ROUTINE_CLAUDE</code>, <code class="code">ROUTINE_NOW</code> and <code class="code">ROUTINE_PMSET</code> redirect claude, the clock and the dark-wake probe; launchd is reached as hotswap reaches it, <code class="code">launchctl</code> on <code class="code">PATH</code> under <code class="code">$HOME/Library/LaunchAgents</code>, so the suite stubs it there and names its scratch HOME in <code class="code">HOTSWAP_TEST_HOME</code>; with no <code class="code">launchctl</code> on <code class="code">PATH</code> (Linux, the CI tick's host) setup writes no agent.</li>
+    <li><strong><code class="code">ROUTINE_HOME</code> is the only anchor</strong> — <code class="code">ROUTINE_DIR</code> (documents) and <code class="code">ROUTINE_STATE</code> (run state) derive from it, each overridable; <code class="code">setup</code> pins all three into the launchd agent, so re-run it after moving any.</li>
+    <li><strong>Test seams</strong> — <code class="code">ROUTINE_CLAUDE</code>, <code class="code">ROUTINE_NOW</code> and <code class="code">ROUTINE_PMSET</code> redirect claude, the clock and the dark-wake probe; launchd is reached as hotswap reaches it, <code class="code">launchctl</code> on <code class="code">PATH</code> under <code class="code">$HOME/Library/LaunchAgents</code>, so the suite stubs it there and names its scratch HOME in <code class="code">HOTSWAP_TEST_HOME</code>; with no <code class="code">launchctl</code> on <code class="code">PATH</code> (Linux, the CI tick's host) setup writes no agent.</li>
   </ul>
 </section>
 
-<section class="docs-section" id="document" data-component="document">
+<section class="docs-section" id="document">
   <header>
     <h2 class="h2">The document — <code class="code">$ROUTINE_HOME/&lt;name&gt;.md</code></h2>
-    <p class="docs-note">One file per routine. Frontmatter is flat
+    <p class="docs-note">Frontmatter is flat
       <code class="code">key: value</code>, no YAML library: <code class="code"> #</code> starts a comment,
       one pair of surrounding quotes is stripped, CRLF, trailing blanks and a leading BOM are tolerated.
       Only <code class="code">sh</code> / <code class="code">bash</code> fences execute,
-      sequentially, each under <code class="code">bash -e</code>; other fences are
+      in order, each under <code class="code">bash -e</code>; other fences are
       material for the prose. Fences follow CommonMark (<code class="code">```</code> or
       <code class="code">~~~</code>, 3+ long, indent 0–3 stripped, closed only by the same
-      character at least as long); a fence inside an HTML comment is disabled. A block that needs an asset writes or references
+      character at least as long); one inside an HTML comment is disabled. A block that needs an asset writes or references
       sibling paths.</p>
   </header>
   <figure class="snippet-figure">
@@ -128,18 +127,17 @@ gh api notifications --paginate &gt; "$ROUTINE_STATE_DIR/inbox.json"
 ```sh
 claude -p "summarize inbox.json …"   <i># a block may itself call claude — an agent step on rails</i>
 ```</pre>
-    <figcaption>The schedule, the judgment and the mechanics in one artifact — script and prompt stop drifting apart.</figcaption>
   </figure>
 </section>
 
-<section class="docs-section" id="try-catch" data-component="try-catch">
+<section class="docs-section" id="try-catch">
   <header>
     <h2 class="h2">try / catch — the failure contract</h2>
-    <p class="docs-note">The happy path never calls a model. The document is the
-      handler's context precisely because it was written before anything broke.</p>
+    <p class="docs-note">The document is the handler's context because it was
+      written before anything broke.</p>
   </header>
   <div class="stations stations-detail">
-    <div class="panel" data-station="try">
+    <div class="panel">
       <div class="panel-head">① try</div>
       <div class="panel-body">
         <ul role="list">
@@ -148,92 +146,88 @@ claude -p "summarize inbox.json …"   <i># a block may itself call claude — a
         </ul>
       </div>
     </div>
-    <div class="panel" data-station="catch">
+    <div class="panel">
       <div class="panel-head">② catch — <code class="code">on_error: claude</code></div>
       <div class="panel-body">
         <ul role="list">
-          <li>the runner invokes <code class="code">claude --model opus --permission-mode=auto --no-session-persistence -p</code> with the prompt on stdin (never argv — a large document passes ARG_MAX): the full document, the failing block, and its captured output, each section between markers carrying the run's random suffix so output cannot forge its end, cwd = the routines home, env carrying <code class="code">ROUTINE_NAME</code>, <code class="code">ROUTINE_STATE_DIR</code> and <code class="code">ROUTINE_HOME</code> as the blocks see them</li>
+          <li>the runner invokes <code class="code">claude --model opus --permission-mode=auto --no-session-persistence -p</code> with the prompt on stdin (never argv — a large document passes ARG_MAX): the full document, the failing block and its captured output, each between markers carrying the run's random suffix so output cannot forge its end; env carries <code class="code">ROUTINE_NAME</code>, <code class="code">ROUTINE_STATE_DIR</code> and <code class="code">ROUTINE_HOME</code> as the blocks see them</li>
           <li>the agent alone also carries <code class="code">SANDMAN_CUE</code>, the cue its memory recall runs on in place of the whole prompt: <code class="code">routine '&lt;name&gt;': block &lt;n&gt; exited &lt;code&gt;</code>, then the last 30 lines of the block's output as the prompt prints them, 8 KiB at most with whole lines dropped from the front</li>
           <li>instruction: running unattended; diagnose and repair state; do not continue the routine yourself</li>
         </ul>
       </div>
     </div>
-    <div class="panel" data-station="retry">
+    <div class="panel">
       <div class="panel-head">③ retry</div>
       <div class="panel-body">
         <ul role="list">
-          <li>the runner re-executes the failing block once — pass ⇒ continue to the next block; fail ⇒ the routine exits with that block's code</li>
-          <li>one repair attempt per block, no loops</li>
+          <li>the runner re-executes the failing block once — pass ⇒ the next block; fail ⇒ the routine exits with that block's code; one repair per block, no loops</li>
         </ul>
       </div>
     </div>
-    <div class="panel" data-station="degrade">
+    <div class="panel">
       <div class="panel-head">④ degrade</div>
       <div class="panel-body">
         <ul role="list">
-          <li>no claude binary, or no credentials (<code class="code">claude auth status</code> exits 1 — bare CI) ⇒ behaves as <code class="code">on_error: fail</code>, with the reason logged; credentials are never verified, so a bad or expired one still runs the catch, and its failed agent stamps the <code class="code">degraded</code> marker that a repair which ran clears</li>
+          <li>no claude binary, or no credentials (<code class="code">claude auth status</code> exits 1 — bare CI) ⇒ behaves as <code class="code">on_error: fail</code>, the reason logged; credentials are never verified, so a bad or expired one still runs the catch, and its failed agent stamps the <code class="code">degraded</code> marker that a repair which ran clears</li>
         </ul>
       </div>
     </div>
   </div>
   <ul class="stack" role="list">
-    <li data-invariant="deterministic-verdict"><strong>The agent never steers control flow</strong> — the deterministic retry is the verdict, never the agent's exit code.</li>
+    <li><strong>The agent never steers control flow</strong> — the deterministic retry is the verdict, never the agent's exit code.</li>
   </ul>
 </section>
 
-<section class="docs-section" id="due-ness" data-component="due-ness">
+<section class="docs-section" id="due-ness">
   <header>
     <h2 class="h2">Due-ness — derived, never matched</h2>
     <p class="docs-note">A routine is due when
       <code class="code">next-fire-after(last started run, schedule) ≤ now</code>; a
       missing <code class="code">last-run.json</code>, or one stamped ahead of the clock (a stepped clock), means due. Cron evaluates in UTC —
-      one clock for launchd, CI, and the shell.</p>
+      one clock for launchd, CI and the shell.</p>
   </header>
   <div class="table-wrap">
     <table data-table>
       <thead><tr><th>one evaluator buys</th><th>why</th></tr></thead>
       <tbody>
-        <tr data-buys="ci"><td>CI correctness under delayed or skipped ticks</td><td>compare against the last run, not "does now match the expr"</td></tr>
-        <tr data-buys="catch-up"><td>launchd catch-up after sleep</td><td>free — the same comparison, no wake hook</td></tr>
-        <tr data-buys="entry"><td><code class="code">routine run --due</code> as the universal entry</td><td>every scheduler is a dumb tick</td></tr>
+        <tr><td>CI correctness under delayed or skipped ticks</td><td>compare against the last run, not "does now match the expr"</td></tr>
+        <tr><td>launchd catch-up after sleep</td><td>free — the same comparison, no wake hook</td></tr>
       </tbody>
     </table>
   </div>
   <p class="docs-note plan-coda"><code class="code">next-fire-after</code>
     walks days forward from the last run, dates by arithmetic, never a fork (horizon
-    eight years, so Feb 29 recurs; dead months skip to their 28th) — dumb, correct, sub-second. Day-of-month and
+    eight years, so Feb 29 recurs; dead months skip to their 28th) — sub-second. Day-of-month and
     day-of-week follow cronie: OR when both are restricted, AND when either opens with
     <code class="code">*</code> (<code class="code">*/2</code> included).</p>
 </section>
 
-<section class="docs-section" id="ticks" data-component="ticks">
+<section class="docs-section" id="ticks">
   <header>
     <h2 class="h2">Schedulers are dumb ticks</h2>
-    <p class="docs-note">Neither scheduler knows a routine's schedule. Both wake up,
-      ask the one evaluator what is due, and exit.</p>
+    <p class="docs-note">Neither scheduler knows a routine's schedule: each wakes,
+      asks the one evaluator what is due, and exits.</p>
   </header>
   <div class="stations">
-    <div class="panel" data-station="launchd">
+    <div class="panel">
       <div class="panel-head">launchd — <code class="code">dev.gigantic.routines.due</code></div>
       <div class="panel-body">
         <ul role="list">
-          <li><code class="code">routine setup</code> writes and loads it, first booting out the retired <code class="code">com.routines.due</code>; <code class="code">--remove</code> boots it out; the upgrade agent is hotswap's alone</li>
-          <li><code class="code">StartInterval</code> 60 + <code class="code">RunAtLoad</code>, running <code class="code">~/.local/bin/routine run --due</code> — the link through hotswap's <code class="code">current</code>, so a swap needs no rewrite — with <code class="code">PATH</code> and the <code class="code">ROUTINE_HOME</code>/<code class="code">ROUTINE_DIR</code>/<code class="code">ROUTINE_STATE</code> anchors stamped; the runner enters the routines home itself</li>
-          <li><code class="code">RunAtLoad</code> fires once at load — bootstrap and login; after a sleep the first <code class="code">StartInterval</code> fire (those due while asleep are missed, launchd.plist(5)) runs <code class="code">--due</code>, and derived due-ness catches up whatever fell due</li>
+          <li><code class="code">StartInterval</code> 60 + <code class="code">RunAtLoad</code>, running <code class="code">~/.local/bin/routine run --due</code> — the link through hotswap's <code class="code">current</code>, so a swap needs no rewrite — with <code class="code">PATH</code> and the <code class="code">ROUTINE_HOME</code>/<code class="code">ROUTINE_DIR</code>/<code class="code">ROUTINE_STATE</code> anchors stamped</li>
+          <li><code class="code">RunAtLoad</code> fires once at load — bootstrap and login; fires due during a sleep are missed (launchd.plist(5)), and the first <code class="code">StartInterval</code> fire after it catches up through <code class="code">--due</code></li>
           <li>a dark wake dispatches nothing: <code class="code">pmset -g systemstate</code> without the <code class="code">Graphics</code> capability ⇒ <code class="code">defer dark-wake</code> in <code class="code">tick.log</code>, and the routines stay due for the next real wake; a probe that fails or cannot parse opens the gate</li>
         </ul>
       </div>
     </div>
-    <div class="panel" data-station="ci">
-      <div class="panel-head">CI — one static workflow</div>
+    <div class="panel">
+      <div class="panel-head">CI — one static workflow, <code class="code">routine sync-ci</code>'s</div>
       <div class="panel-body">
         <ul role="list">
-          <li><code class="code">routine sync-ci</code> emits <code class="code">.github/workflows/routines.yaml</code> into the repo it is invoked in</li>
           <li>cron every 15 min + <code class="code">workflow_dispatch</code>, one tick at a time (a <code class="code">concurrency</code> group: runners share no lock); <code class="code">ROUTINE_HOME</code> = that repo's <code class="code">routines/</code>; restore <code class="code">routines/.state</code> from <code class="code">actions/cache</code>; mise-action with no tools, then <code class="code">mise x packslip:jgeschwendt/routines@latest -- env -u GITHUB_TOKEN routine run --due</code> — mise verifies the release against its signed packslip, <code class="code">MISE_MINIMUM_RELEASE_AGE_EXCLUDES=packslip:jgeschwendt/routines</code> lets it see one under 24 h old, and <code class="code">env -u</code> drops the token mise-action exports; save the cache</li>
           <li>the save runs under <code class="code">if: always()</code> — <code class="code">actions/cache</code> saves only on success, so one red routine would roll back every other routine's state</li>
           <li>each tick saves a new key, keyed by run and attempt so a re-run never collides with a taken one; once this run's key is listed (a failed save still exits 0) every older <code class="code">routines-state-</code> entry on the same ref is deleted (<code class="code">gh cache delete</code>, <code class="code">actions: write</code>)</li>
           <li>every action is pinned by commit and checkout persists no token (<code class="code">persist-credentials: false</code>): a moved tag cannot run under the job's token, and no block reads it from <code class="code">.git/config</code> — a block that needs git auth brings its own</li>
-          <li>cache eviction makes everything due once — idempotency absorbs it</li>
+          <li>cache eviction makes everything due once</li>
         </ul>
       </div>
     </div>
@@ -249,13 +243,7 @@ claude -p "summarize inbox.json …"   <i># a block may itself call claude — a
              → the failing block's exit passes through</pre>
     <figcaption>The shared wrapper — every verb that runs a routine runs it through this.</figcaption>
   </figure>
-</section>
-
-<section class="docs-section" id="figure" data-component="figure">
-  <header>
-    <h2 class="h2">The figure</h2>
-  </header>
-  <figure class="figure">
+  <figure class="figure" id="figure">
     <div class="xpath-frame">
       <svg class="xpath" viewBox="0 0 1740 600" role="img" aria-label="One execution path through the runner as a transit map: launchd tick, CI cron and a shell converge on run --due and run &lt;name&gt;; then frontmatter, lock (75), requires gate (78), timeout (124), blocks, last-run.json, exit code and status; the catch loop from blocks through claude to a single retry, and a dashed bypass to the exit code when still failing.">
         <g aria-hidden="true">
@@ -305,13 +293,12 @@ claude -p "summarize inbox.json …"   <i># a block may itself call claude — a
         <li><svg aria-hidden="true"><path class="catch" d="M2 4H38" /></svg>catch · claude repairs, retry once</li>
         <li><svg aria-hidden="true"><path class="bypass" d="M2 4H38" /></svg>bypass · exit with the block's code</li>
       </ul>
-      <p class="xpath-exits">exit · 64 usage · 75 lock held · 78 requires missing · 124 timeout · else the failing block's code</p>
     </div>
-    <figcaption>One execution path, end to end: every scheduler ticks into the same wrapper, and a failing block gets one repair and one retry before its own code exits.</figcaption>
+    <figcaption>One execution path, end to end.</figcaption>
   </figure>
 </section>
 
-<section class="docs-section" id="verbs" data-component="verbs">
+<section class="docs-section" id="verbs">
   <header>
     <h2 class="h2">Verbs</h2>
     <p class="docs-note">The whole surface, plus <code class="code">help</code> and <code class="code">--version</code>.</p>
@@ -323,19 +310,19 @@ claude -p "summarize inbox.json …"   <i># a block may itself call claude — a
         <tr data-verb="run"><td class="table-mono">run &lt;name&gt;</td><td>run one document through the wrapper — gate, lock, timeout, try/catch</td></tr>
         <tr data-verb="run-due"><td class="table-mono">run --due</td><td>the universal entry — each due routine a <code class="code">routine run &lt;name&gt;</code> child ignoring INT and QUIT, all started at once and waited for; silent when none are; exits 1 when any failed</td></tr>
         <tr data-verb="status"><td class="table-mono">status</td><td>frontmatter × last-run join: schedule, due? (<code class="code">bad</code> for a schedule the parser rejects, which never fires; <code class="code">paused</code> while a pause holds it), last exit, duration</td></tr>
-        <tr data-verb="health"><td class="table-mono">health [--json]</td><td>one verdict over the home, from the runner's own parsers and state, never a second reading of them. Per routine the first match wins: <code class="code">lint</code> — every reason the runner would refuse or mis-read the doc (no sh/bash block, an <code class="code">on_error</code> neither claude nor fail, a <code class="code">timeout</code> that is no positive number, a schedule that never fires); <code class="code">wedged</code> — a live lock held past the doc's timeout and the watchdog's minute; <code class="code">paused</code> — a pause holds it, so it is never due, stale or red, whatever its last exit; a non-zero last exit — <code class="code">acknowledged</code> while an ack holds that exit, else <code class="code">finding</code> for exit 1 (it ran and found something: informational, never red) and <code class="code">failed</code> for 2 and above; <code class="code">stale</code> — due, idle, and passed over by a sweep that could dispatch (a <code class="code">tick docs=</code> line in <code class="code">tick.log</code> no <code class="code">defer dark-wake</code> follows) half an hour after it fell due or was resumed, so a slept machine or a dark wake never reads as stale. The tick is <code class="code">not-loaded</code>, <code class="code">stale</code> when <code class="code">tick.log</code> has been quiet ten minutes since its last line or the machine's last wake (<code class="code">sysctl -n kern.waketime</code>), whichever is later, and no routine runs (a long run holds the tick), or <code class="code">unmanaged</code> with no <code class="code">launchctl</code>; a slug-less doc opening with frontmatter and state with no doc are red too (archive the state, never delete it). Plain prints each red finding with its fix, then each finding, acknowledgement and pause, and closes <code class="code">healthy — N routines</code> or <code class="code">unhealthy — N red</code>, plus <code class="code">· M finding(s)</code>; <code class="code">--json</code> prints one line for an app, every finding carrying the fix the plain report prints. The watcher belongs outside the tick: an app that calls <code class="code">routine health</code> sees a dead tick, a routine riding the tick cannot</td></tr>
-        <tr data-verb="ack"><td class="table-mono">ack &lt;name&gt; [reason…] | --clear</td><td>hold the last run's non-zero exit — a finding's too — as known in <code class="code">.state/&lt;name&gt;/ack</code>, so health reports it <code class="code">acknowledged</code> and stays green; the runner drops the ack when a run exits otherwise — green, or a different failure — so an ack never hides a new kind of failure; <code class="code">--clear</code> drops it by hand</td></tr>
-        <tr data-verb="pause"><td class="table-mono">pause &lt;name&gt; [reason…]</td><td>hold the routine off the tick in <code class="code">.state/&lt;name&gt;/paused</code>: <code class="code">run --due</code> passes it over, journalled <code class="code">&lt;name&gt;@paused</code> in <code class="code">tick.log</code>, and health reports it <code class="code">paused</code>, never red; <code class="code">run &lt;name&gt;</code> still runs it. Pausing again restamps the time and reason; the marker's presence is the pause, whatever it holds</td></tr>
-        <tr data-verb="resume"><td class="table-mono">resume &lt;name&gt;</td><td>lift the pause and stamp <code class="code">.state/&lt;name&gt;/resumed</code>; due-ness is derived, so a fire the pause covered runs once on the next tick, and health counts <code class="code">stale</code> from the resume; a routine that is not paused is left as it is</td></tr>
-        <tr data-verb="setup"><td class="table-mono">setup [--remove]</td><td>aliases <code class="code">install</code> · <code class="code">uninstall</code>; <code class="code">hotswap::ensure</code> first — the latest release installed when none is, <code class="code">~/.local/bin/routine</code> linked through <code class="code">current</code>, the upgrade agent <code class="code">dev.gigantic.routines.upgrade</code> written, loaded or reloaded by hotswap alone — then write and load the tick on that link, reloading it when its plist changed. The tick never runs the binary that ran setup, so a checkout's <code class="code">cargo run -- setup</code> wires the installed release. <code class="code">--remove</code> boots the tick out, deletes it and the link, and <code class="code">hotswap::forget</code> drops the upgrade agent, the layout and the record</td></tr>
-        <tr data-verb="upgrade"><td class="table-mono">upgrade [--check | --back | --retry]</td><td><code class="code">hotswap::upgrade</code> with routine's manifest: the drain refuses while any routine holds its <code class="code">lock/</code> (setup's reload and the tick's restart would kill it), then <code class="code">routine setup</code>, the tick's restart and <code class="code">routine status</code> as the smoke probe — green settles, red rolls back; the swap, restart and rollback are <a href="https://gigantic.dev/hotswap/">hotswap's</a>. Exits 0 green or settled, 1 red or refused, 2 unable to try</td></tr>
+        <tr data-verb="health"><td class="table-mono">health [--json]</td><td>one verdict over the home, from the runner's own parsers and state, never a second reading of them. Per routine the first match wins: <code class="code">lint</code> — every reason the runner would refuse or mis-read the doc (no sh/bash block, an <code class="code">on_error</code> neither claude nor fail, a <code class="code">timeout</code> that is no positive number, a schedule that never fires); <code class="code">wedged</code> — a live lock held past the doc's timeout and the watchdog's minute; <code class="code">paused</code> — never due, stale or red, whatever its last exit; a non-zero last exit — <code class="code">acknowledged</code> while an ack holds that exit, else <code class="code">finding</code> for exit 1 (it ran and found something: informational, never red) and <code class="code">failed</code> for 2 and above; <code class="code">stale</code> — due, idle, and passed over by a sweep that could dispatch (a <code class="code">tick docs=</code> line in <code class="code">tick.log</code> no <code class="code">defer dark-wake</code> follows) half an hour after it fell due or was resumed, so a slept machine or a dark wake never reads as stale. The tick is <code class="code">not-loaded</code>, <code class="code">stale</code> when <code class="code">tick.log</code> has been quiet ten minutes since its last line or the machine's last wake (<code class="code">sysctl -n kern.waketime</code>), whichever is later, and no routine runs (a long run holds the tick), or <code class="code">unmanaged</code> with no <code class="code">launchctl</code>; a slug-less doc opening with frontmatter and state with no doc are red too (archive the state, never delete it). Plain prints each red finding with its fix, then each finding, acknowledgement and pause, and closes <code class="code">healthy — N routines</code> or <code class="code">unhealthy — N red</code>, plus <code class="code">· M finding(s)</code>; <code class="code">--json</code> prints one line for an app, every finding carrying the fix the plain report prints. The watcher belongs outside the tick: an app calling <code class="code">routine health</code> sees a dead tick, a routine riding the tick cannot</td></tr>
+        <tr data-verb="ack"><td class="table-mono">ack &lt;name&gt; [reason…] | --clear</td><td>hold the last run's non-zero exit — a finding's too — as known in <code class="code">.state/&lt;name&gt;/ack</code>, so health stays green; the runner drops the ack when a run exits otherwise — green, or a different failure — so an ack never hides a new kind of failure; <code class="code">--clear</code> drops it by hand</td></tr>
+        <tr data-verb="pause"><td class="table-mono">pause &lt;name&gt; [reason…]</td><td>hold the routine off the tick in <code class="code">.state/&lt;name&gt;/paused</code>: <code class="code">run --due</code> passes it over, journalled <code class="code">&lt;name&gt;@paused</code> in <code class="code">tick.log</code>; <code class="code">run &lt;name&gt;</code> still runs it. Pausing again restamps the time and reason; the marker's presence is the pause, whatever it holds</td></tr>
+        <tr data-verb="resume"><td class="table-mono">resume &lt;name&gt;</td><td>lift the pause and stamp <code class="code">.state/&lt;name&gt;/resumed</code>; due-ness is derived, so a fire the pause covered runs once on the next tick; a routine that is not paused is left as it is</td></tr>
+        <tr data-verb="setup"><td class="table-mono">setup [--remove]</td><td>aliases <code class="code">install</code> · <code class="code">uninstall</code>; boot out the retired <code class="code">com.routines.due</code>, then <code class="code">hotswap::ensure</code> — <a href="https://gigantic.dev/hotswap/">hotswap</a> installs the latest release when none is, through packslip, pinned to its signer, links <code class="code">~/.local/bin/routine</code> through <code class="code">current</code>, and alone writes, loads or reloads the upgrade agent <code class="code">dev.gigantic.routines.upgrade</code> (<code class="code">routine upgrade</code> every 900 s) — then write and load the tick on that link, reloading it when its plist changed. The tick never runs the binary that ran setup, so a checkout's <code class="code">cargo run -- setup</code> wires the installed release. <code class="code">--remove</code> boots the tick out, deletes it and the link, and <code class="code">hotswap::forget</code> drops the upgrade agent, the layout and the record</td></tr>
+        <tr data-verb="upgrade"><td class="table-mono">upgrade [--check | --back | --retry]</td><td><code class="code">hotswap::upgrade</code> with routine's manifest: the drain refuses while any routine holds its <code class="code">lock/</code> (setup's reload and the tick's restart would kill it), then <code class="code">routine setup</code>, the tick's restart and <code class="code">routine status</code> as the smoke probe — green settles, red rolls back; the swap, restart and rollback are hotswap's. Exits 0 green or settled, 1 red or refused, 2 unable to try</td></tr>
         <tr data-verb="sync-ci"><td class="table-mono">sync-ci</td><td>(re)write <code class="code">./.github/workflows/routines.yaml</code> in the invoking repo</td></tr>
       </tbody>
     </table>
   </div>
 </section>
 
-<section class="docs-section" id="contracts" data-component="contracts">
+<section class="docs-section" id="contracts">
   <header>
     <h2 class="h2">Exit codes and contracts</h2>
   </header>
@@ -355,42 +342,41 @@ claude -p "summarize inbox.json …"   <i># a block may itself call claude — a
     </table>
   </div>
   <ul class="stack" role="list">
-    <li data-contract="idempotent"><strong>Blocks are idempotent</strong> — catch-retry, cache eviction, and tick overlap can all double-fire; the lock serializes, idempotency absorbs.</li>
-    <li data-contract="one-binary"><strong>One binary, no runtime dependencies</strong> — std plus the hotswap crate, <code class="code">src/sys.rs</code> the only unsafe module (<code class="code">sigaction</code> → a pipe, <code class="code">write</code>, <code class="code">kill</code>, under <code class="code">#![expect(unsafe_code)]</code>); claude is needed only when a catch fires or a block calls it.</li>
-    <li data-contract="state"><strong><code class="code">$ROUTINE_HOME/.state/</code> is never committed</strong> — CI persists <code class="code">routines/.state</code> through <code class="code">actions/cache</code> only.</li>
+    <li><strong>Blocks are idempotent</strong> — catch-retry, cache eviction and tick overlap can all double-fire; the lock serializes, idempotency absorbs.</li>
+    <li><strong>One binary, no runtime dependencies</strong> — std plus the hotswap crate, <code class="code">src/sys.rs</code> the only unsafe module (<code class="code">sigaction</code> → a pipe, <code class="code">write</code>, <code class="code">kill</code>, under <code class="code">#![expect(unsafe_code)]</code>); claude is needed only when a catch fires or a block calls it.</li>
+    <li><strong><code class="code">$ROUTINE_HOME/.state/</code> is never committed</strong> — CI persists it through <code class="code">actions/cache</code> only.</li>
   </ul>
 </section>
 
-<section class="docs-section" id="gate-spans" data-component="gate-spans">
+<section class="docs-section" id="gate-spans">
   <header>
     <h2 class="h2">Gate spans</h2>
-    <p class="docs-note">Every run of <code class="code">mise run check</code> is one OpenTelemetry trace through
-      <code class="code">floodgate span</code>: a <code class="code">check</code> span with each step nested under it
+    <p class="docs-note">Every <code class="code">mise run check</code> is one OpenTelemetry trace through
+      <code class="code">floodgate span</code>, so floodgate's page shows which steps cost the time and CPU:
+      <code class="code">check</code> wraps <code class="code">check:steps</code> in its root span, each step nested under it
       (<code class="code">fmt</code>, <code class="code">clippy</code>, <code class="code">cover</code>,
-      <code class="code">stele.check</code> and <code class="code">stele.emit</code>), so floodgate's page shows which
-      steps cost the time and CPU.</p>
+      <code class="code">stele.check</code>, <code class="code">stele.emit</code>) by
+      <code class="code">mise run span -- &lt;name&gt; [--attr k=v]… -- &lt;cmd…&gt;</code>
+      (<code class="code">.mise/tasks/span</code>), which execs <code class="code">floodgate span</code> when
+      <code class="code">floodgate</code> is on PATH, else the bare command. A new step joins
+      <code class="code">check:steps</code>' <code class="code">run</code> list wrapped the same way; a bare step is time no span explains.</p>
   </header>
-  <p class="docs-note"><code class="code">check</code> wraps <code class="code">check:steps</code> in its root span. A step is wrapped in
-    <code class="code">mise run span -- &lt;name&gt; [--attr k=v]… -- &lt;cmd…&gt;</code>
-    (<code class="code">.mise/tasks/span</code>): it execs <code class="code">floodgate span</code> when
-    <code class="code">floodgate</code> is on PATH, else the bare command. A new step joins
-    <code class="code">check:steps</code>' <code class="code">run</code> list wrapped the same way; a bare step is time no span explains.</p>
 </section>
 
-<section class="docs-section" id="rejected" data-component="rejected">
+<section class="docs-section" id="rejected">
   <header>
     <h2 class="h2">Rejected alternatives</h2>
   </header>
   <ul class="stack" role="list">
-    <li data-rejected="conf-run-sh"><strong><code class="code">routine.conf</code> + <code class="code">run.sh</code> per routine dir</strong> — two files with implicit coupling; one document unifies script and prompt.</li>
-    <li data-rejected="calendar-interval"><strong>cron → <code class="code">StartCalendarInterval</code> per-routine plists</strong> — punctual and power-optimal, but the translator (ranges/steps expanding into dict arrays) is the largest complexity sink in the system, drifts as a second schedule dialect, and still needs a separate catch-up mechanism. A 60-second tick that reads two files and exits is negligible.</li>
-    <li data-rejected="routine-core"><strong>A <code class="code">routine-core</code> library crate</strong> — no second consumer; bifrost reads <code class="code">.state</code> as a file format.</li>
-    <li data-rejected="async"><strong>An async supervisor</strong> — a 60 s tick and a handful of children need no runtime.</li>
-    <li data-rejected="match-now"><strong>"does now match the expr" due-check</strong> — breaks under delayed Actions ticks and machine sleep; derived due-ness handles both with the same code.</li>
+    <li><strong><code class="code">routine.conf</code> + <code class="code">run.sh</code> per routine dir</strong> — two files with implicit coupling drift apart; one document unifies script and prompt.</li>
+    <li><strong>cron → <code class="code">StartCalendarInterval</code> per-routine plists</strong> — punctual and power-optimal, but the translator (ranges/steps expanding into dict arrays) is the system's largest complexity sink, drifts as a second schedule dialect, and still needs a separate catch-up mechanism. A 60-second tick that reads two files and exits is negligible.</li>
+    <li><strong>A <code class="code">routine-core</code> library crate</strong> — no second consumer; bifrost reads <code class="code">.state</code> as a file format.</li>
+    <li><strong>An async supervisor</strong> — a 60 s tick and a handful of children need no runtime.</li>
+    <li><strong>"does now match the expr" due-check</strong> — breaks under delayed Actions ticks and machine sleep.</li>
   </ul>
 </section>
 
-<section class="docs-section" id="next-steps" data-component="next">
+<section class="docs-section" id="next-steps">
   <header>
     <h2 class="h2">Next</h2>
   </header>

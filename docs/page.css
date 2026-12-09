@@ -143,13 +143,6 @@ figcaption {
   stroke-linejoin: round;
 }
 
-.xpath-exits {
-  color: var(--ui-fg-muted);
-  font-family: var(--ui-font-mono);
-  font-size: var(--ui-text-sm);
-  margin-top: var(--ui-space-2);
-}
-
 .xpath-key {
   color: var(--ui-fg-muted);
   display: flex;
