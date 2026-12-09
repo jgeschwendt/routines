@@ -5,6 +5,8 @@
     reason = "a test is one table of literal expectations"
 )]
 
+use hotswap as _;
+
 #[cfg(test)]
 mod tests {
     use std::{
