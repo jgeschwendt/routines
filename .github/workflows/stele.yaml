@@ -12,13 +12,13 @@ jobs:
       contents: read
     runs-on: ubuntu-latest
     # pinned by commit, the installer too: a moved tag or main would run foreign code in this
-    # job; the stele binary itself still trusts the v0.3.0 release assets
+    # job; the stele binary itself still trusts the v0.4.0 release assets
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0        # full history — freshness checks use blame
           persist-credentials: false
-      - run: curl -fsSL https://raw.githubusercontent.com/jgeschwendt/stele/c7882176f321809064205db5b6474827834c5a34/scripts/install.sh | bash -s v0.3.0
+      - run: curl -fsSL https://raw.githubusercontent.com/jgeschwendt/stele/0fbcba6d8547a9a1197dfdab7b700b5d720706a2/scripts/install.sh | bash -s v0.4.0
       # PATH only: AGENTS.md's `commands:` say `mise run check`, and stele's liveness
       # check needs `mise` resolvable
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
