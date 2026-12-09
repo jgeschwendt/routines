@@ -717,7 +717,9 @@ two                  —                n/a    \n9    —                     3 
         let drain = r#"/bin/sh -c set -- "$0"/*/lock; [ ! -e "$1" ] ~/home/.state"#;
         assert_eq!(
             launchd(&tmp, &shim, &["upgrade"], &xdg_env),
-            format!("1\nroutines: {drain} refused; nothing swapped\n{print}upgrade\nlaunchctl print-disabled gui/$UID\n{latest}")
+            format!(
+                "1\nroutines: {drain} refused; nothing swapped\n{print}upgrade\nlaunchctl print-disabled gui/$UID\n{latest}"
+            )
         );
         assert_eq!(versions(), "1 2 current → 2");
         assert_eq!(
