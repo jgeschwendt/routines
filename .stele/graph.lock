@@ -65,7 +65,8 @@
       },
       "id": "/",
       "kind": "system",
-      "purpose": "Executable markdown routines in $ROUTINE_HOME (default ~/.routines) — `routine` runs a doc's sh blocks under schedule, lock, timeout; claude repairs failures; launchd and CI tick into run --due."
+      "purpose": "Executable markdown routines in $ROUTINE_HOME (default ~/.routines) — `routine` runs a doc's sh blocks under schedule, lock, timeout; claude repairs failures; launchd and CI tick into run --due.",
+      "source": "AGENTS.md"
     },
     "routines": {
       "budget": null,
@@ -79,7 +80,7 @@
           "text": "blocks are idempotent — a catch-retry, a cache eviction, or an overlapping tick can each double-fire; the lock serializes, idempotency absorbs",
           "verified": {
             "digest": null,
-            "sha": "350cddbc741135fd6e4346b728fab589724f71a3"
+            "sha": "831f0770a4a9f5c1a5fc4b20390f4dbc6557f9ca"
           }
         }
       ],
@@ -95,7 +96,8 @@
       },
       "id": "routines",
       "kind": "container",
-      "purpose": "This repo's own routines — the CI convention, where a repo's routines/ dir is its ROUTINE_HOME. A document is frontmatter, prose as the error-handler's context, and fenced sh blocks as the mechanics."
+      "purpose": "This repo's own routines — the CI convention, where a repo's routines/ dir is its ROUTINE_HOME. A document is frontmatter, prose as the error-handler's context, and fenced sh blocks as the mechanics.",
+      "source": "routines/AGENTS.md"
     },
     "src": {
       "budget": null,
@@ -109,7 +111,7 @@
           "text": "a failed block gets exactly one claude repair and one deterministic retry — the retry is the verdict, never the agent's exit code",
           "verified": {
             "digest": "0d78392ed6be0bbcefef1e81b5a15f4d51aaf20402b2799a274e2316ae6b6d72",
-            "sha": "350cddbc741135fd6e4346b728fab589724f71a3"
+            "sha": "831f0770a4a9f5c1a5fc4b20390f4dbc6557f9ca"
           }
         },
         {
@@ -121,7 +123,7 @@
           "text": "run --due never dispatches during a macOS dark wake — the tick probes once before it dispatches, logs defer dark-wake with what stayed due and stops, and derived due-ness carries the routines to the next real wake",
           "verified": {
             "digest": "f16d6828c253eaa16d0de76da3552ca95b040b5bd94e084326a12f4b6a270eb5",
-            "sha": "350cddbc741135fd6e4346b728fab589724f71a3"
+            "sha": "831f0770a4a9f5c1a5fc4b20390f4dbc6557f9ca"
           }
         },
         {
@@ -133,7 +135,7 @@
           "text": "due-ness is derived — next-fire-after(last started run, schedule) ≤ now, evaluated in UTC — never matched against the current minute",
           "verified": {
             "digest": "8f04a846075db131e751bc0a1045ddb6bd9bb81a0f09d4bc127a4fe155a631b0",
-            "sha": "350cddbc741135fd6e4346b728fab589724f71a3"
+            "sha": "831f0770a4a9f5c1a5fc4b20390f4dbc6557f9ca"
           }
         },
         {
@@ -145,7 +147,7 @@
           "text": "run --due prints nothing when nothing is due — it fires every 60 seconds from launchd, so silence is the contract",
           "verified": {
             "digest": "fda668203424589ba79fce936a0fa7eb087d2c39f6d6749abbb20985b840b727",
-            "sha": "350cddbc741135fd6e4346b728fab589724f71a3"
+            "sha": "831f0770a4a9f5c1a5fc4b20390f4dbc6557f9ca"
           }
         },
         {
@@ -157,7 +159,7 @@
           "text": "health is derived from the runner's own parsers and state — a doc health calls lint is one run refuses, and an ack never outlives the exit it acknowledged",
           "verified": {
             "digest": "27ef5974ef1a6711ecada3429e15a873d8d4e3e1763354ecc3e3ff1fb8106159",
-            "sha": "350cddbc741135fd6e4346b728fab589724f71a3"
+            "sha": "831f0770a4a9f5c1a5fc4b20390f4dbc6557f9ca"
           }
         },
         {
@@ -169,7 +171,7 @@
           "text": "last-run.json is written on every exit path a run that holds the lock takes, a signal's included, and a 75 lock refusal never clobbers the owner's state",
           "verified": {
             "digest": "275557b9604ff85bfbac21c35314b4ada439e2eac6cfe12a917477908e0e3f58",
-            "sha": "350cddbc741135fd6e4346b728fab589724f71a3"
+            "sha": "831f0770a4a9f5c1a5fc4b20390f4dbc6557f9ca"
           }
         },
         {
@@ -181,7 +183,7 @@
           "text": "run --due dispatches every due routine at once and waits for all — parallel dispatch unblocks routines within one sweep, but the tick lives until its slowest routine exits and launchd fires no new tick meanwhile, so one long run still holds every later sweep; a signal to the tick reaches every routine as TERM",
           "verified": {
             "digest": "fda668203424589ba79fce936a0fa7eb087d2c39f6d6749abbb20985b840b727",
-            "sha": "350cddbc741135fd6e4346b728fab589724f71a3"
+            "sha": "831f0770a4a9f5c1a5fc4b20390f4dbc6557f9ca"
           }
         },
         {
@@ -192,8 +194,8 @@
           "resolved": "src/health.rs:460",
           "text": "a pause is the paused marker's presence, whatever it holds — the tick never dispatches a paused routine, health never calls it due, stale or red, and run <name> still runs it",
           "verified": {
-            "digest": "dffa7d25650f73e1c5139107a1d8df3efef92fa338cf00693e0fa1b3ea655139",
-            "sha": "350cddbc741135fd6e4346b728fab589724f71a3"
+            "digest": "25ea7473b3c1b0e41486c93ca28511ee20bf10412e512a6a1e0e203e27a515e9",
+            "sha": "831f0770a4a9f5c1a5fc4b20390f4dbc6557f9ca"
           }
         }
       ],
@@ -209,7 +211,8 @@
       },
       "id": "src",
       "kind": "container",
-      "purpose": "the runner — doc, cron, state, status, health, ack and pause, run <name>, run --due, sync-ci, setup and upgrade (hotswap); one binary crate, std plus hotswap, unsafe only in src/sys.rs"
+      "purpose": "the runner — doc, cron, state, status, health, ack and pause, run <name>, run --due, sync-ci, setup and upgrade (hotswap); one binary crate, std plus hotswap, unsafe only in src/sys.rs",
+      "source": "src/AGENTS.md"
     },
     "tests": {
       "budget": null,
@@ -226,8 +229,9 @@
       },
       "id": "tests",
       "kind": "container",
-      "purpose": "end-to-end suite — `routine.rs` runs the built binary on every verb against sandboxed homes and stubbed claude, launchctl, curl, pmset and a fake mise, asserting exit codes, output and state literally"
+      "purpose": "end-to-end suite — `routine.rs` runs the built binary on every verb against sandboxed homes and stubbed claude, launchctl, curl, pmset and a fake mise, asserting exit codes, output and state literally",
+      "source": "tests/AGENTS.md"
     }
   },
-  "version": 2
+  "version": 3
 }
