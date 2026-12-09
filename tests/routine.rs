@@ -688,7 +688,7 @@ two                  —                n/a    \n9    —                     3 
             "linked ~/.local/bin/routine → ~/.local/share/hotswap/routines/current/routine\n";
         let old = "launchctl bootout gui/$UID/com.routines.due\n";
         let moved = format!(
-            "{old}{print}upgrade\n{print}due\nlaunchctl bootout gui/$UID/dev.gigantic.routines.due\n\
+            "{old}{print}upgrade\nlaunchctl print-disabled gui/$UID\n{print}due\nlaunchctl bootout gui/$UID/dev.gigantic.routines.due\n\
          launchctl bootstrap gui/$UID {due_shown}\n"
         );
         let kick =
