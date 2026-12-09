@@ -7,7 +7,6 @@
 
 #[cfg(test)]
 mod tests {
-    use hotswap::KICK;
     use std::{
         ffi::OsStr,
         fs::{self, Permissions},
@@ -691,6 +690,7 @@ two                  —                n/a    \n9    —                     3 
             "{old}{print}upgrade\nlaunchctl print-disabled gui/$UID\n{print}due\nlaunchctl bootout gui/$UID/dev.gigantic.routines.due\n\
          launchctl bootstrap gui/$UID {due_shown}\n"
         );
+        let moved_back = moved.replace("launchctl print-disabled gui/$UID\n", "");
         let kick =
             format!("{print}due\nlaunchctl kickstart -k gui/$UID/dev.gigantic.routines.due\n");
 
@@ -742,7 +742,7 @@ two                  —                n/a    \n9    —                     3 
         assert_eq!(
             launchd(&tmp, &link, &["upgrade"], &[]),
             format!(
-                "1\nroutines: /bin/sh -c {KICK} dev.gigantic.routines.due gui/$UID failed; rolled back to 1\n{latest}{moved}{kick}{pin}routine@1 setup\n{kick}routine@1 status\n"
+                "1\nroutines: kick gui/$UID/dev.gigantic.routines.due failed; rolled back to 1\n{latest}{moved_back}{kick}{pin}routine@1 setup\n{kick}routine@1 status\n"
             )
         );
         assert_eq!(read(&tmp.join("active")), "1\n");
