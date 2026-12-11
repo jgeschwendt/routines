@@ -23,9 +23,10 @@ fn xml(text: &str) -> String {
         .replace('>', "&gt;")
 }
 
-/// The tick's plist: `exe run --due` every 60 s, the roots stamped.
+/// The tick's plist: `exe run --due` every 60 s, the roots stamped and no `PATH`, which is the
+/// host's to give (launchd's user-domain `PATH`).
 #[expect(clippy::single_call_fn, reason = "the tick's plist")]
-fn tick(exe: &Path, home: &Path) -> String {
+fn tick(exe: &Path) -> String {
     let (dir, st, rhome) = state::roots();
     let st_x = xml(&st.display().to_string());
     format!(
@@ -42,7 +43,6 @@ fn tick(exe: &Path, home: &Path) -> String {
   </array>
   <key>EnvironmentVariables</key>
   <dict>
-    <key>PATH</key><string>{}/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
     <key>ROUTINE_HOME</key><string>{}</string>
     <key>ROUTINE_DIR</key><string>{}</string>
     <key>ROUTINE_STATE</key><string>{st_x}</string>
@@ -56,7 +56,6 @@ fn tick(exe: &Path, home: &Path) -> String {
 </plist>
 "#,
         xml(&exe.display().to_string()),
-        xml(&home.display().to_string()),
         xml(&rhome.display().to_string()),
         xml(&dir.display().to_string()),
     )
@@ -96,8 +95,9 @@ pub fn gui() -> String {
 /// the upgrade agent and the layout. With no launchctl on PATH (Linux) there is no agent work.
 #[expect(clippy::single_call_fn, reason = "a module per verb")]
 pub fn setup(remove: bool) -> Result<(), String> {
-    let home =
-        PathBuf::from(state::var("HOME").ok_or("HOME unset — the tick PATH needs ~/.local/bin")?);
+    let home = PathBuf::from(
+        state::var("HOME").ok_or("HOME unset — the link and the agents live under it")?,
+    );
     let (_, st, rhome) = state::roots();
     let (launchd, agents, gui) = (launchd(), home.join("Library/LaunchAgents"), gui());
     let (plist, target) = (
@@ -126,7 +126,7 @@ pub fn setup(remove: bool) -> Result<(), String> {
     for dir in [&agents, &rhome, &st] {
         drop(fs::create_dir_all(dir));
     }
-    let body = tick(&link, &home);
+    let body = tick(&link);
     let fresh = fs::read_to_string(&plist).ok() != Some(body.clone());
     let tmp = agents.join(format!("{TICK}.{}.plist", process::id()));
     if fs::write(&tmp, body)
