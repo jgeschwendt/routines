@@ -199,7 +199,7 @@ claude -p "summarize inbox.json …"   <i># a block may itself call claude — a
       <div class="panel-head">launchd — <code>dev.gigantic.routines.due</code></div>
       <div class="panel-body">
         <ul role="list">
-          <li><code>StartInterval</code> 60 + <code>RunAtLoad</code>, running <code>~/.local/bin/routine run --due</code> — the link through hotswap's <code>current</code>, so a swap needs no rewrite — with <code>PATH</code> and the <code>ROUTINE_HOME</code>/<code>ROUTINE_DIR</code>/<code>ROUTINE_STATE</code> anchors stamped</li>
+          <li><code>StartInterval</code> 60 + <code>RunAtLoad</code>, running <code>~/.local/bin/routine run --due</code> — the link through hotswap's <code>current</code>, so a swap needs no rewrite — with the <code>ROUTINE_HOME</code>/<code>ROUTINE_DIR</code>/<code>ROUTINE_STATE</code> anchors stamped and no <code>PATH</code>: the tick, its routines and the catch's claude inherit the host's, launchd's user-domain <code>PATH</code></li>
           <li><code>RunAtLoad</code> fires once at load — bootstrap and login; fires due during a sleep are missed (launchd.plist(5)), and the first <code>StartInterval</code> fire after it catches up through <code>--due</code></li>
           <li>a dark wake dispatches nothing: <code>pmset -g systemstate</code> without the <code>Graphics</code> capability ⇒ <code>defer dark-wake</code> in <code>tick.log</code>, and the routines stay due for the next real wake; a probe that fails or cannot parse opens the gate</li>
         </ul>

@@ -356,7 +356,6 @@ two                  —                n/a    \n9    —                     3 
   </array>
   <key>EnvironmentVariables</key>
   <dict>
-    <key>PATH</key><string>{escaped}/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
     <key>ROUTINE_HOME</key><string>{escaped}/home</string>
     <key>ROUTINE_DIR</key><string>{escaped}/home</string>
     <key>ROUTINE_STATE</key><string>{escaped}/home/.state</string>
@@ -463,7 +462,7 @@ two                  —                n/a    \n9    —                     3 
         let fail = |args, env| run(args, &[env]);
         assert_eq!(
             fail(&["setup", "--remove"], ("HOME", Path::new(""))),
-            "1\nroutine: HOME unset — the tick PATH needs ~/.local/bin\n"
+            "1\nroutine: HOME unset — the link and the agents live under it\n"
         );
         // nothing loaded, every bootstrap failing: hotswap's refused load is one line, the tick's fails setup
         fs::write(tmp.join("bootstrap.code"), "").unwrap();
