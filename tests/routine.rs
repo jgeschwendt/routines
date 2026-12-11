@@ -271,9 +271,10 @@ two                  —                n/a    \n9    —                     3 
     /// A scratch HOME under the target's tmp, `&<>` in its name for the plists' escaping, holding
     /// `launchctl`, `curl` and `mise` stubs in `bin/` that log each call to `log`, or to `waiter.log` when
     /// hotswap's reload waiter makes it. `launchctl print` succeeds once `loaded` exists, printing
-    /// `print.out`, and fails for a label from its `bootout` to its `bootstrap`; `bootstrap` fails
-    /// while `bootstrap.code` exists, `kickstart` once per `kickstart.once`. curl's `releases/latest` lands on the tag in `tag`; `mise use`
-    /// writes its version to `active`, which the fake mise's shim execs.
+    /// `print.out` with its `path =` plist named for the label asked, and fails for a label from its
+    /// `bootout` to its `bootstrap`; `bootstrap` fails while `bootstrap.code` exists, and where
+    /// `bootstrap.plan`, read a character a call, says `x`. curl's `releases/latest` lands on the tag
+    /// in `tag`; `mise use` writes its version to `active`, which the fake mise's shim execs.
     fn host(name: &str) -> PathBuf {
         let tmp = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{name} &<>"));
         drop(
@@ -290,10 +291,10 @@ two                  —                n/a    \n9    —                     3 
          echo \"${{0##*/}} $*\" >> \"$p/$log\"\nl=${{2##*/}}\ncase \"${{0##*/}} $1\" in\n\
          'curl '*) printf 'https://github.com/jgeschwendt/routines/releases/tag/v%s' \"$(cat \"$p/tag\")\";;\n\
          'launchctl bootout') touch \"$p/booted.$l\";;\n\
-         'launchctl print') [ ! -e \"$p/booted.$l\" ] && [ -e \"$p/loaded\" ] && {{ cat \"$p/print.out\" 2>/dev/null; :; }};;\n\
-         'launchctl bootstrap') l=${{3##*/}}; [ ! -e \"$p/bootstrap.code\" ] && rm -f \"$p/booted.${{l%.plist}}\";;\n\
+         'launchctl print') [ ! -e \"$p/booted.$l\" ] && [ -e \"$p/loaded\" ] && {{ sed \"s|[^/]*\\.plist\\$|$l.plist|\" \"$p/print.out\" 2>/dev/null; :; }};;\n\
+         'launchctl bootstrap') l=${{3##*/}}; s=$(cat \"$p/bootstrap.plan\" 2>/dev/null); printf %s \"${{s#?}}\" > \"$p/bootstrap.plan\"\n\
+           [ ! -e \"$p/bootstrap.code\" ] && [ \"${{s%\"${{s#?}}\"}}\" != x ] && rm -f \"$p/booted.${{l%.plist}}\";;\n\
          'mise use') echo \"${{3##*@}}\" > \"$p/active\";;\n\
-         'launchctl kickstart') ! rm \"$p/kickstart.once\" 2>/dev/null;;\n\
          esac\n",
             tmp.display()
         );
@@ -439,8 +440,11 @@ two                  —                n/a    \n9    —                     3 
             format!("0\n{linked}current {due_shown}\n{probes}")
         );
         let latest = "curl -q -fsSIL -o /dev/null -w %{url_effective} https://github.com/jgeschwendt/routines/releases/latest\n";
-        let kick =
-            format!("{print}due\nlaunchctl kickstart -k gui/$UID/dev.gigantic.routines.due\n");
+        // hotswap's kick of the tick: read, booted out, waited out and bootstrapped from its plist
+        let kick = format!(
+            "{print}due\nlaunchctl print-disabled gui/$UID\nlaunchctl bootout gui/$UID/dev.gigantic.routines.due\n\
+             {print}due\nlaunchctl bootstrap gui/$UID {due_shown}\n"
+        );
         // no record: the drain refuses while a routine holds its lock, then the swap goes green
         fs::create_dir_all(tmp.join("home/.state/a/lock")).unwrap();
         let drain = r#"/bin/sh -c set -- "$0"/*/lock; [ ! -e "$1" ] ~/home/.state"#;
@@ -544,7 +548,7 @@ two                  —                n/a    \n9    —                     3 
         assert_eq!(
             run(&["upgrade"]),
             format!(
-                "0\nroutines 1: green, 1 smoke probes\n{latest}{old}{print}upgrade\n{print}due\n{print}due\n\
+                "0\nroutines 1: green, 1 smoke probes\n{latest}{old}{print}upgrade\nlaunchctl print-disabled gui/$UID\n{print}due\n{print}due\n\
                  launchctl print-disabled gui/$UID\nlaunchctl bootout gui/$UID/dev.gigantic.routines.due\n\
                  {print}due\nlaunchctl bootstrap gui/$UID {due_shown}\n"
             )
@@ -558,7 +562,7 @@ two                  —                n/a    \n9    —                     3 
     // ends. A routine holding its lock refuses that drain instead, so no setup ran: the next tick, the
     // old agent running 2 through the shim, moves the host before its own drain, which the held lock
     // refuses again — nothing swapped, the tick untouched on the shim and still scheduled. The tick
-    // after, from the reloaded agent, swaps 2 in and goes red at the tick's kickstart: rolled back
+    // after, from the reloaded agent, swaps 2 in and goes red at the tick's kick: rolled back
     // onto 1, which predates hotswap, so mise's pin goes back to 1 before 1's setup puts the link and
     // the tick back on the shim, which runs 1. A later release, 3, bumped in by 1, moves the host
     // again through its setup, and its first tick swaps green.
@@ -692,8 +696,11 @@ two                  —                n/a    \n9    —                     3 
          launchctl bootstrap gui/$UID {due_shown}\n"
         );
         let moved_back = moved.replace("launchctl print-disabled gui/$UID\n", "");
-        let kick =
-            format!("{print}due\nlaunchctl kickstart -k gui/$UID/dev.gigantic.routines.due\n");
+        // hotswap's kick of the tick up to its bootstraps: read, booted out and waited out
+        let kick = format!(
+            "{print}due\nlaunchctl print-disabled gui/$UID\nlaunchctl bootout gui/$UID/dev.gigantic.routines.due\n{print}due\n"
+        );
+        let load = format!("launchctl bootstrap gui/$UID {due_shown}\n");
 
         // green: the old release's setup step, through the shim, runs 2's setup
         on_mise();
@@ -735,15 +742,16 @@ two                  —                n/a    \n9    —                     3 
         assert_eq!(read(&due), mise_tick);
         assert!(read(&record).contains(r#""version":"1""#));
         assert_eq!(reloaded(), back);
-        // the tick after, the lock gone: 2's setup moves the tick, then its kickstart fails — rolled
-        // back onto 1 with mise's pin first, so link, tick and shim all run 1
+        // the tick after, the lock gone: 2's setup moves the tick, then its kick's every bootstrap
+        // fails — rolled back onto 1 with mise's pin first, so link, tick and shim all run 1
         fs::remove_dir_all(tmp.join("home/.state/a")).unwrap();
-        put("kickstart.once", "");
+        put("bootstrap.plan", "oxxxxx");
         let pin = "mise use -g packslip:jgeschwendt/routines@1\n";
         assert_eq!(
             launchd(&tmp, &link, &["upgrade"], &[]),
             format!(
-                "1\nroutines: kick gui/$UID/dev.gigantic.routines.due failed; rolled back to 1\n{latest}{moved_back}{kick}{pin}routine@1 setup\n{kick}routine@1 status\n"
+                "1\nroutines: kick gui/$UID/dev.gigantic.routines.due failed; rolled back to 1\n{latest}{moved_back}{kick}{}{pin}routine@1 setup\n{kick}{load}routine@1 status\n",
+                load.repeat(5)
             )
         );
         assert_eq!(read(&tmp.join("active")), "1\n");
