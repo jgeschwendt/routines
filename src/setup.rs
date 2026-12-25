@@ -24,7 +24,8 @@ fn xml(text: &str) -> String {
 }
 
 /// The tick's plist: `exe run --due` every 60 s, the roots stamped and no `PATH`, which is the
-/// host's to give (launchd's user-domain `PATH`).
+/// host's to give (launchd's user-domain `PATH`). `ProcessType` Interactive, the priority a shell
+/// has: a routine under any other starves past its timeout on a busy machine.
 #[expect(clippy::single_call_fn, reason = "the tick's plist")]
 fn tick(exe: &Path) -> String {
     let (dir, st, rhome) = state::roots();
@@ -49,7 +50,7 @@ fn tick(exe: &Path) -> String {
   </dict>
   <key>StartInterval</key><integer>60</integer>
   <key>RunAtLoad</key><true/>
-  <key>ProcessType</key><string>Background</string>
+  <key>ProcessType</key><string>Interactive</string>
   <key>StandardOutPath</key><string>{st_x}/due.log</string>
   <key>StandardErrorPath</key><string>{st_x}/due.log</string>
 </dict>
