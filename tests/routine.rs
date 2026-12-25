@@ -363,7 +363,7 @@ two                  —                n/a    \n9    —                     3 
   </dict>
   <key>StartInterval</key><integer>60</integer>
   <key>RunAtLoad</key><true/>
-  <key>ProcessType</key><string>Background</string>
+  <key>ProcessType</key><string>Interactive</string>
   <key>StandardOutPath</key><string>{escaped}/home/.state/due.log</string>
   <key>StandardErrorPath</key><string>{escaped}/home/.state/due.log</string>
 </dict>
