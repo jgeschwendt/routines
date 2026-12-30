@@ -12,7 +12,11 @@ mod status;
 mod sync_ci;
 mod sys;
 
-use std::{env, process::ExitCode};
+use std::{
+    env,
+    io::ErrorKind,
+    process::{Command, ExitCode},
+};
 
 /// The release's `YYYY.M.N`, stamped through `ROUTINE_VERSION` by the release workflow, else the
 /// crate's.
@@ -30,6 +34,7 @@ const USAGE: &str = "routine — executable markdown on rails
   routine ack <name>     hold a failed last run's exit as known, [reason…]; --clear drops it
   routine pause <name>   hold it off the tick, [reason…]; run <name> still runs it
   routine resume <name>  lift the pause; a fire it missed runs on the next tick
+  routine claude [args…] become claude, in place; macOS then charges its privacy checks to claude, not to routine
   routine setup          install the release and its upgrade agent (hotswap), load the tick; --remove undoes it (install/uninstall alias)
   routine upgrade        swap to the latest release; --check, --back, --retry
   routine sync-ci        (re)write ./.github/workflows/routines.yaml here
@@ -40,6 +45,7 @@ exit: 64 usage/unknown routine, recorded for a bad doc or no home · 73 mktemp f
       else the failing block's code · run --due 1 when any routine failed · health 1 when anything is red ·
       ack 64 unknown routine or no failed run, 73 ack unwritable ·
       pause, resume 64 unknown routine, 73 marker unwritable ·
+      claude 127 not found, 1 when it cannot start or macOS cannot charge it for itself, else claude's own code ·
       setup 1 when the release cannot install, a plist cannot land or bootstrap fails · upgrade 1 red, 2 unable to try
 
 env: ROUTINE_HOME ROUTINE_DIR ROUTINE_STATE ROUTINE_CLAUDE ROUTINE_NOW ROUTINE_PMSET
@@ -66,6 +72,16 @@ fn main() -> ExitCode {
         ["--version" | "-V", ..] => {
             println!("routine {VERSION}");
             0
+        }
+        ["claude", ..] => {
+            let claude = state::var("ROUTINE_CLAUDE").unwrap_or_else(|| "claude".into());
+            let Err(error) = sys::exec(Command::new(&claude).args(env::args_os().skip(2)));
+            eprintln!("routine: {}: {error}", claude.display());
+            if error.kind() == ErrorKind::NotFound {
+                127
+            } else {
+                1
+            }
         }
         ["ack" | "pause" | "resume" | "run"]
         | ["ack" | "pause" | "resume" | "run", ""]
