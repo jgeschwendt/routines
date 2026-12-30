@@ -17,7 +17,7 @@ mod tests {
         os::unix::{
             ffi::OsStrExt as _,
             fs::{PermissionsExt as _, symlink},
-            process::CommandExt as _,
+            process::{CommandExt as _, ExitStatusExt as _},
         },
         path::{Path, PathBuf},
         process::{Command, Output, Stdio},
@@ -84,6 +84,89 @@ mod tests {
         let version = option_env!("ROUTINE_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"));
         let want = (Some(0), format!("routine {version}\n"), String::new());
         assert_eq!((run(&[b"--version"]), run(&[b"-V"])), (want.clone(), want));
+    }
+
+    // `routine claude` becomes `$ROUTINE_CLAUDE`, else the `claude` on PATH: the same pid, arguments
+    // and environment byte for byte, SIGPIPE back at its default, the exit code its own; 127 when
+    // there is none, 1 when it cannot start.
+    #[test]
+    fn claude() {
+        let tmp = Path::new(env!("CARGO_TARGET_TMPDIR")).join("claude");
+        drop(fs::remove_dir_all(&tmp));
+        fs::create_dir_all(&tmp).unwrap();
+        let (fake, plain) = (tmp.join("claude"), tmp.join("plain"));
+        // SIGPIPE kills it unless ignored, so `pipe` reaching its exit is a failure
+        let script =
+            "#!/bin/sh\nprintf '%s\\0' $$ \"$@\"\n[ \"$1\" != pipe ] || kill -PIPE $$\nexit 7\n";
+        fs::write(&fake, script).unwrap();
+        fs::set_permissions(&fake, Permissions::from_mode(0o755)).unwrap();
+        fs::write(&plain, "").unwrap();
+        let found = format!("{}:/usr/bin:/bin", tmp.display());
+        let run = |claude: Option<&Path>, path: &str, args: &[&[u8]]| {
+            let child = clean(EXE)
+                .arg("claude")
+                .args(args.iter().map(|arg| OsStr::from_bytes(arg)))
+                .env("PATH", path)
+                .envs(claude.map(|program| ("ROUTINE_CLAUDE", program)))
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap();
+            (child.id(), child.wait_with_output().unwrap())
+        };
+        for claude in [Some(&*fake), None] {
+            for (first, code, signal) in [("--bg", Some(7), None), ("pipe", None, Some(13))] {
+                let (pid, output) =
+                    run(claude, &found, &[first.as_bytes(), b"", b"a b\n", b"\xff"]);
+                let want = format!("{pid}\0{first}\0\0a b\n\0");
+                assert_eq!(output.stdout, [want.as_bytes(), b"\xff\0"].concat());
+                assert_eq!(
+                    (output.status.code(), output.status.signal(), output.stderr),
+                    (code, signal, Vec::new())
+                );
+            }
+        }
+        let env = clean(EXE)
+            .args(["claude", "-0"])
+            .env_clear()
+            .env("ROUTINE_CLAUDE", "/usr/bin/env")
+            .env("BYTES", OsStr::from_bytes(b"\xff\n="))
+            .output()
+            .unwrap();
+        let mut vars: Vec<_> = env.stdout.split(|byte| *byte == 0).collect();
+        vars.retain(|var| !var.starts_with(b"__LLVM_PROFILE_")); // the coverage build's own
+        vars.sort_unstable();
+        assert_eq!(
+            vars,
+            [&b""[..], b"BYTES=\xff\n=", b"ROUTINE_CLAUDE=/usr/bin/env"]
+        );
+        let missing = tmp.join("missing");
+        for (claude, shown, error, code) in [
+            (
+                None,
+                "claude",
+                "No such file or directory (os error 2)",
+                127,
+            ),
+            (
+                Some(&*missing),
+                &*missing.to_string_lossy(),
+                "No such file or directory (os error 2)",
+                127,
+            ),
+            (
+                Some(&*plain),
+                &*plain.to_string_lossy(),
+                "Permission denied (os error 13)",
+                1,
+            ),
+        ] {
+            let err = format!("routine: {shown}: {error}\n");
+            assert_eq!(
+                out(run(claude, "/nowhere", &[b"--bg"]).1),
+                (Some(code), String::new(), err)
+            );
+        }
     }
 
     // `routine status` — stdout, stderr and exit code — for every fixture home: missing, empty, and

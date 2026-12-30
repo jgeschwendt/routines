@@ -114,6 +114,10 @@ gh api notifications --paginate &gt; "$ROUTINE_STATE_DIR/inbox.json"
 claude -p "summarize inbox.json …"   <i># a block may itself call claude — an agent step on rails</i>
 ```</pre>
   </figure>
+  <ul class="stack" role="list">
+    <li><strong>A block that starts a background session runs <code>routine claude --bg …</code></strong> — the first such session after a reboot starts claude's shared background service, and macOS charges every session in that service to the program that started it, which would be <code>routine</code>.</li>
+    <li><strong>The catch starts claude directly</strong>, so an unattended repair gains no window access.</li>
+  </ul>
 </section>
 
 <section class="docs-section" id="try-catch" data-component="try-catch">
@@ -302,6 +306,7 @@ claude -p "summarize inbox.json …"   <i># a block may itself call claude — a
         <tr data-verb="ack"><td class="table-mono">ack &lt;name&gt; [reason…] | --clear</td><td>hold the last run's non-zero exit — a finding's too — as known in <code>.state/&lt;name&gt;/ack</code>, so health stays green; the runner drops the ack when a run exits otherwise — green, or a different failure — so an ack never hides a new kind of failure; <code>--clear</code> drops it by hand</td></tr>
         <tr data-verb="pause"><td class="table-mono">pause &lt;name&gt; [reason…]</td><td>hold the routine off the tick in <code>.state/&lt;name&gt;/paused</code>: <code>run --due</code> passes it over, journalled <code>&lt;name&gt;@paused</code> in <code>tick.log</code>; <code>run &lt;name&gt;</code> still runs it. Pausing again restamps the time and reason; the marker's presence is the pause, whatever it holds</td></tr>
         <tr data-verb="resume"><td class="table-mono">resume &lt;name&gt;</td><td>lift the pause and stamp <code>.state/&lt;name&gt;/resumed</code>; due-ness is derived, so a fire the pause covered runs once on the next tick; a routine that is not paused is left as it is</td></tr>
+        <tr data-verb="claude"><td class="table-mono">claude [args…]</td><td>become <code>$ROUTINE_CLAUDE</code> (default <code>claude</code>, found on <code>PATH</code>) in place: same pid, arguments and environment, and claude's own exit code. On macOS claude also becomes responsible for itself, so the privacy checks (Accessibility, Screen Recording) ask about claude, not <code>routine</code>; where macOS cannot do that, claude does not start</td></tr>
         <tr data-verb="setup"><td class="table-mono">setup [--remove]</td><td>aliases <code>install</code> · <code>uninstall</code>; boot out the retired <code>com.routines.due</code>, then <code>hotswap::ensure</code> — <a href="https://gigantic.dev/hotswap/">hotswap</a> installs the latest release when none is, through packslip, pinned to its signer, links <code>~/.local/bin/routine</code> through <code>current</code>, and alone writes, loads or reloads the upgrade agent <code>dev.gigantic.routines.upgrade</code> (<code>routine upgrade</code> every 900 s) — then write and load the tick on that link, reloading it when its plist changed. The tick never runs the binary that ran setup, so a checkout's <code>cargo run -- setup</code> wires the installed release. <code>--remove</code> boots the tick out, deletes it and the link, and <code>hotswap::forget</code> drops the upgrade agent, the layout and the record</td></tr>
         <tr data-verb="upgrade"><td class="table-mono">upgrade [--check | --back | --retry]</td><td><code>hotswap::upgrade</code> with routine's manifest: the drain refuses while any routine holds its <code>lock/</code> (setup's reload and the tick's restart would kill it), then <code>routine setup</code>, the tick's restart and <code>routine status</code> as the smoke probe — green settles, red rolls back; the swap, restart and rollback are hotswap's. Exits 0 green or settled, 1 red or refused, 2 unable to try</td></tr>
         <tr data-verb="sync-ci"><td class="table-mono">sync-ci</td><td>(re)write <code>./.github/workflows/routines.yaml</code> in the invoking repo</td></tr>
@@ -324,14 +329,15 @@ claude -p "summarize inbox.json …"   <i># a block may itself call claude — a
         <tr data-exit="78"><td class="table-mono">78</td><td><code>requires</code> missing</td></tr>
         <tr data-exit="124"><td class="table-mono">124</td><td>timeout — the watchdog fired</td></tr>
         <tr data-exit="signal"><td class="table-mono">129/130/143</td><td>HUP/INT/TERM — the block's group stopped, the exit recorded; <code>run --due</code> forwards its own as TERM and exits with it</td></tr>
-        <tr data-exit="1"><td class="table-mono">1</td><td><code>run --due</code>: a dispatched routine failed · <code>health</code>: anything is red · <code>install</code>/<code>setup</code>: the release cannot install or link, a plist cannot land, or <code>launchctl bootstrap</code> failed · <code>upgrade</code>: red, or refused by the drain or the red hold</td></tr>
+        <tr data-exit="1"><td class="table-mono">1</td><td><code>run --due</code>: a dispatched routine failed · <code>health</code>: anything is red · <code>install</code>/<code>setup</code>: the release cannot install or link, a plist cannot land, or <code>launchctl bootstrap</code> failed · <code>upgrade</code>: red, or refused by the drain or the red hold · <code>claude</code>: claude cannot start, or macOS cannot make it responsible for itself</td></tr>
+        <tr data-exit="127"><td class="table-mono">127</td><td><code>claude</code>: no such program</td></tr>
         <tr data-exit="else"><td class="table-mono">else</td><td>the failing block's own code, passed through</td></tr>
       </tbody>
     </table>
   </div>
   <ul class="stack" role="list">
     <li><strong>Blocks are idempotent</strong> — catch-retry, cache eviction and tick overlap can all double-fire; the lock serializes, idempotency absorbs.</li>
-    <li><strong>One binary, no runtime dependencies</strong> — std plus the hotswap crate, <code>src/sys.rs</code> the only unsafe module (<code>sigaction</code> → a pipe, <code>write</code>, <code>kill</code>, under <code>#![expect(unsafe_code)]</code>); claude is needed only when a catch fires or a block calls it.</li>
+    <li><strong>One binary, no runtime dependencies</strong> — std plus the hotswap crate, <code>src/sys.rs</code> the only unsafe module (<code>sigaction</code> → a pipe, <code>write</code>, <code>kill</code>, and on macOS <code>posix_spawnp</code> with a function looked up by <code>dlsym</code>, under <code>#![expect(unsafe_code)]</code>); claude is needed only when a catch fires or a block calls it.</li>
     <li><strong><code>$ROUTINE_HOME/.state/</code> is never committed</strong> — CI persists it through <code>actions/cache</code> only.</li>
   </ul>
 </section>
