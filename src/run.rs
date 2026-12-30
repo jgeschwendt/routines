@@ -576,9 +576,10 @@ pub fn run(name: &str, now: i64) -> ! {
     };
     let mut rc = runner.sequence(blocks.len());
     drop(tx);
-    // past the deadline the watchdog may still be escalating on the block's group
+    // gone at once, or past the deadline once done escalating on the block's group; an exit racing
+    // its return drops that return's coverage count, and with it the watch loop's
+    drop(wd.join());
     if TIMEDOUT.load(Relaxed) {
-        drop(wd.join());
         rc = 124;
     }
     say(&divider(&format!("routine {name} · exit {rc}")));
