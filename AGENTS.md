@@ -1,12 +1,6 @@
 # routines
 
-```stele
-kind: system
-purpose: Executable markdown routines in $ROUTINE_HOME (default ~/.routines) — `routine` runs a doc's sh blocks under schedule, lock, timeout; claude repairs failures; launchd and CI tick into run --due.
-commands:
-  check: mise run check
-  test: cargo test
-```
+Executable markdown routines in `$ROUTINE_HOME` (default `~/.routines`): `routine` runs a doc's sh blocks under schedule, lock and timeout; claude repairs failures; launchd and CI tick into `run --due`.
 
 ## Working here
 
@@ -19,26 +13,3 @@ The design is `docs/index.html`; `routine help` lists the verbs, exit codes and 
 - The runner names no other software's paths: an unattended process's `PATH` comes from the host (launchd's user-domain `PATH`), never from routines, so the tick's plist carries none.
 - `routine health [--json]` is one verdict over the home — lint, wedged, paused (never red), failed (exit 2 and above; exit 1 is a finding, never red), stale, the tick, skipped docs, orphan state — derived from the runner's own parsers and state, exit 1 when red; the watcher belongs outside the tick, so an app calling it sees a dead tick a routine riding the tick cannot.
 - Env defaults: `ROUTINE_HOME` `$HOME/.routines` · `ROUTINE_DIR` and `ROUTINE_STATE` derive from it (`.state/`) · seams `ROUTINE_CLAUDE`, `ROUTINE_NOW` (freezes the clock), `ROUTINE_PMSET`.
-
-<!-- @stele -->
-
-## Hazards (0 active)
-
-
-## Map
-
-| node     | kind      | purpose                                                                                                                                                                                                  | unfold                                                 |
-| -------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| routines | container | This repo's own routines — the CI convention, where a repo's routines/ dir is its ROUTINE_HOME. A document is frontmatter, prose as the error-handler's context, and fenced sh blocks as the mechanics.  | `stele unfold routines` · or read `routines/AGENTS.md` |
-| src      | container | the runner — doc, cron, state, status, health, ack and pause, run <name>, run --due, sync-ci, setup and upgrade (hotswap); one binary crate, std plus hotswap, unsafe only in src/sys.rs                 | `stele unfold src` · or read `src/AGENTS.md`           |
-| tests    | container | end-to-end suite — `routine.rs` runs the built binary on every verb against sandboxed homes and stubbed claude, launchctl, curl, pmset and a fake mise, asserting exit codes, output and state literally | `stele unfold tests` · or read `tests/AGENTS.md`       |
-
-## Indexes
-
-All invariants: `.stele/index/invariants.md` · all hazards: `.stele/index/hazards.md`
-
-## Engine
-
-`stele` CLI available → `stele root | unfold <id> | invariants --touching <path> | hazards | nodes --kind <k>`. MCP: `stele serve`.
-No engine → everything above is complete; nested AGENTS.md files carry the detail (nearest file wins).
-<!-- @end -->

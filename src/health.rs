@@ -103,7 +103,6 @@ fn last_run(dir: &Path) -> Option<(i64, String, i64, i64)> {
     ))
 }
 
-// ※ health-verdict
 /// One routine's JSON object, whether it runs, and its report line with its bucket — 0 red, 1 a
 /// finding, 2 acknowledged or paused. The first match wins: lint (what the runner refuses or
 /// mis-reads), wedged (a live lock past its timeout and the watchdog's minute), paused (a `paused`
@@ -457,7 +456,6 @@ pub fn ack(args: &[&str], now: i64) -> i32 {
     rc
 }
 
-// ※ pause
 /// `routine pause <name> [reason…]` holds the routine off the tick in `<state>/<name>/paused`;
 /// `routine resume <name>` drops it and stamps `resumed`, where health counts stale from: 64 for
 /// an unknown routine, 73 when the marker cannot land or lift.

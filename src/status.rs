@@ -25,7 +25,6 @@ pub fn schedule(dir: &Path, name: &str) -> String {
     doc::frontmatter_get(&String::from_utf8_lossy(&text), "schedule").unwrap_or_default()
 }
 
-// ※ due-derivation
 /// When `name` next fires: after its last start, or 0 (due now) when it never ran or its record
 /// is stamped ahead of the clock; `None` for no schedule or one the parser rejects.
 pub fn next_fire_of(states: &Path, name: &str, sched: &str, now: i64) -> Option<i64> {

@@ -70,7 +70,6 @@ impl Run {
         (self.supervise(bash.arg("-e").arg(script), Path::new("/dev/null"), output)).unwrap_or(127)
     }
 
-    // ※ catch-retry
     /// One claude repair and one retry, the retry the verdict; a claude that is missing or
     /// logged out degrades to the block's code.
     fn catch(&self, i: usize, output: &Path, code: i32) -> i32 {
@@ -349,7 +348,6 @@ fn say(text: &str) {
     out(text.as_bytes(), false);
 }
 
-// ※ last-run-contract
 /// The record and the lock release when this run holds the lock, the temp dir gone.
 #[expect(clippy::exit, reason = "the run's one exit, after its record")]
 #[expect(
