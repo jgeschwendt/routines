@@ -10,6 +10,7 @@ use hotswap as _;
 #[cfg(test)]
 mod tests {
     use std::{
+        env,
         ffi::OsStr,
         fs::{self, Permissions},
         io::ErrorKind,
@@ -35,6 +36,17 @@ mod tests {
         Vec<(&'static str, String)>,
     );
 
+    /// `program` without the caller's `ROUTINE_*`: under a routine the suite would inherit that run's.
+    fn clean<P: AsRef<OsStr>>(program: P) -> Command {
+        let mut command = Command::new(program);
+        for (var, _) in env::vars_os() {
+            if var.as_bytes().starts_with(b"ROUTINE_") {
+                _ = command.env_remove(var);
+            }
+        }
+        command
+    }
+
     /// Exit code, stdout, stderr.
     fn out(output: Output) -> (Option<i32>, String, String) {
         (
@@ -55,7 +67,7 @@ mod tests {
     #[test]
     fn help() {
         let run = |args: &[&[u8]]| {
-            out(Command::new(EXE)
+            out(clean(EXE)
                 .args(args.iter().map(|arg| OsStr::from_bytes(arg)))
                 .output()
                 .unwrap())
@@ -129,11 +141,8 @@ mod tests {
         lock(0o600).unwrap(); // readable, unsearchable: a.md fails [ -e ] and [ -L ] alike
         let full = tmp.join("full").to_string_lossy().into_owned();
         let status = |env: &[(&str, &str)]| {
-            let mut command = Command::new(EXE);
-            for var in "HOME ROUTINE_HOME ROUTINE_DIR ROUTINE_STATE ROUTINE_NOW".split(' ') {
-                _ = command.env_remove(var);
-            }
-            out(command
+            out(clean(EXE)
+                .env_remove("HOME")
                 .arg("status")
                 .envs(env.iter().copied())
                 .current_dir(&tmp)
@@ -213,7 +222,7 @@ two                  —                n/a    \n9    —                     3 
             if blocked {
                 fs::create_dir_all(wfs.join("routines.yaml")).unwrap();
             }
-            let mut command = Command::new(EXE);
+            let mut command = clean(EXE);
             let cwd = tmp.join("link").join(&name);
             // without a matching PWD, the resolved path
             let shown = pwd.map_or_else(
@@ -247,7 +256,7 @@ two                  —                n/a    \n9    —                     3 
             let gone = tmp.join(format!("gone{}", env.len()));
             fs::create_dir_all(&gone).unwrap();
             let gone_shown = gone.display();
-            let output = Command::new("/bin/sh")
+            let output = clean("/bin/sh")
                 .arg("-c")
                 .arg(format!(
                     "cd {gone_shown} && rmdir {gone_shown} && exec env {env} \"$0\" sync-ci"
@@ -309,10 +318,8 @@ two                  —                n/a    \n9    —                     3 
     /// `exe args` as launchd runs it under `tmp`'s HOME and stubs: exit code, stdout and stderr, then
     /// the stubs' log, `tmp` read as `~` and the uid as `$UID`.
     fn launchd(tmp: &Path, exe: &Path, args: &[&str], env: &[(&str, &Path)]) -> String {
-        let mut command = Command::new(exe);
-        for var in
-            "MISE_DATA_DIR XDG_DATA_HOME XPC_SERVICE_NAME ROUTINE_DIR ROUTINE_STATE".split(' ')
-        {
+        let mut command = clean(exe);
+        for var in "MISE_DATA_DIR XDG_DATA_HOME XPC_SERVICE_NAME".split(' ') {
             _ = command.env_remove(var);
         }
         let output = (command.args(args).env("HOME", tmp).current_dir(tmp))
@@ -847,8 +854,8 @@ case "${MODE:-}" in gap) exec sleep 30 ;; fix) : > "$ROUTINE_STATE_DIR/fixed" ;;
     /// `routine <args>` against `home`, the clock frozen, claude the sandbox's stub and `TMPDIR` the
     /// home's own.
     fn routine_cmd(home: &Path, args: &[&str], env: &[(&str, String)]) -> Command {
-        let mut command = Command::new(EXE);
-        for var in "MODE ROUTINE_DIR ROUTINE_STATE SANDMAN_CUE".split(' ') {
+        let mut command = clean(EXE);
+        for var in "MODE SANDMAN_CUE".split(' ') {
             _ = command.env_remove(var);
         }
         _ = command
@@ -977,7 +984,7 @@ case "${MODE:-}" in gap) exec sleep 30 ;; fix) : > "$ROUTINE_STATE_DIR/fixed" ;;
         let home = tmp.join("home");
         let home_text = home.to_string_lossy().into_owned();
         let st = home.join(".state");
-        let usage = String::from_utf8(Command::new(EXE).output().unwrap().stdout).unwrap();
+        let usage = String::from_utf8(clean(EXE).output().unwrap().stdout).unwrap();
         let got = run_cases(&home_text).map(|(name, fm, block, env)| {
             if !matches!(name, "gone" | "") {
                 routine_doc(&home, name, fm, block);
@@ -1974,7 +1981,7 @@ unhealthy — 7 red · 1 finding(s)
                 json.1
             );
         }
-        let usage = String::from_utf8(Command::new(EXE).output().unwrap().stdout).unwrap();
+        let usage = String::from_utf8(clean(EXE).output().unwrap().stdout).unwrap();
         assert_eq!(
             health_run(&home, &["health", "x"], false),
             (Some(64), String::new(), usage)
@@ -1997,7 +2004,7 @@ unhealthy — 7 red · 1 finding(s)
         routine_doc(&home, "f", "on_error: fail", Some("exit \"$(cat code)\""));
         let (st, usage) = (
             home.join(".state/f"),
-            String::from_utf8(Command::new(EXE).output().unwrap().stdout).unwrap(),
+            String::from_utf8(clean(EXE).output().unwrap().stdout).unwrap(),
         );
         let run = |args: &[&str]| out(routine_cmd(&home, args, &[]).output().unwrap());
         let fail = |code: &str| {
@@ -2093,7 +2100,7 @@ unhealthy — 7 red · 1 finding(s)
         routine_doc(&home, "p", "schedule: \"0 * * * *\"", Some("true"));
         let (st, usage) = (
             home.join(".state/p"),
-            String::from_utf8(Command::new(EXE).output().unwrap().stdout).unwrap(),
+            String::from_utf8(clean(EXE).output().unwrap().stdout).unwrap(),
         );
         let at = |now: u64, args: &[&str]| {
             let env = [
