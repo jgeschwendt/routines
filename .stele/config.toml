@@ -1,4 +1,0 @@
-[exhaustiveness]
-# .github is CI wiring, docs is the design page and its figure, target build output —
-# none is code the router reaches.
-exclude = [".github", ".mise", "docs", "target"]
